@@ -1,0 +1,148 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Roles: EMPLOYEE | MANAGER | SUPER_ADMIN
+// Status: PENDING | APPROVED | REJECTED | CANCELLED
+// VacationType: ANNUAL | FRACTIONAL | COLLECTIVE | UNPAID
+
+// ─── PROJETOS (substituiu Países) ────────────────────────────
+model Project {
+  id                 String   @id @default(cuid())
+  name               String                         // "Accenture Brasil - TI"
+  code               String   @unique               // "BR-TI"
+  country            String   @default("BR")        // país base (ISO)
+  timezone           String   @default("America/Sao_Paulo")
+  annualVacationDays Int      @default(30)
+  allowFractional    Boolean  @default(true)
+  minFractionDays    Int      @default(14)
+  maxFractions       Int      @default(3)
+  active             Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  users          User[]
+  publicHolidays PublicHoliday[]
+}
+
+model PublicHoliday {
+  id         String   @id @default(cuid())
+  projectId  String
+  date       DateTime
+  name       String
+  isNational Boolean  @default(true)
+  recurring  Boolean  @default(true)
+
+  project Project @relation(fields: [projectId], references: [id])
+
+  @@index([projectId, date])
+}
+
+// ─── USUÁRIOS ─────────────────────────────────────────────────
+model User {
+  id               String    @id @default(cuid())
+  enterpriseId     String    @unique               // ID Accenture (gerado no cadastro)
+  email            String    @unique
+  passwordHash     String
+  firstName        String
+  lastName         String
+  role             String    @default("EMPLOYEE")
+  projectId        String
+  managerId        String?
+  department       String?
+  position         String?
+  hireDate         DateTime
+  active           Boolean   @default(true)
+  emailVerified    Boolean   @default(false)       // validação por email
+  verificationToken String?                        // token de verificação
+  verificationExpiry DateTime?
+  lastLoginAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  project          Project           @relation(fields: [projectId], references: [id])
+  manager          User?             @relation("TeamHierarchy", fields: [managerId], references: [id])
+  subordinates     User[]            @relation("TeamHierarchy")
+  vacationRequests VacationRequest[] @relation("EmployeeRequests")
+  approvedRequests VacationRequest[] @relation("ApproverRequests")
+  vacationBalances VacationBalance[]
+  approvalHistory  ApprovalHistory[]
+
+  @@index([managerId])
+  @@index([projectId])
+  @@index([role])
+}
+
+// ─── SALDO DE FÉRIAS ──────────────────────────────────────────
+model VacationBalance {
+  id              String    @id @default(cuid())
+  userId          String
+  year            Int
+  totalDays       Int
+  usedDays        Int       @default(0)
+  pendingDays     Int       @default(0)
+  carriedOverDays Int       @default(0)
+  expiresAt       DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, year])
+  @@index([userId])
+}
+
+// ─── SOLICITAÇÕES DE FÉRIAS ───────────────────────────────────
+model VacationRequest {
+  id              String    @id @default(cuid())
+  employeeId      String
+  approverId      String?
+  type            String    @default("ANNUAL")
+  status          String    @default("PENDING")
+  startDate       DateTime
+  endDate         DateTime
+  totalDays       Int
+  calendarDays    Int
+  year            Int
+  reason          String?
+  rejectionReason String?
+  submittedAt     DateTime  @default(now())
+  reviewedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  employee        User              @relation("EmployeeRequests", fields: [employeeId], references: [id])
+  approver        User?             @relation("ApproverRequests", fields: [approverId], references: [id])
+  approvalHistory ApprovalHistory[]
+
+  @@index([employeeId, status])
+  @@index([approverId, status])
+  @@index([year])
+}
+
+// ─── HISTÓRICO DE APROVAÇÕES ──────────────────────────────────
+model ApprovalHistory {
+  id         String   @id @default(cuid())
+  requestId  String
+  actorId    String
+  fromStatus String
+  toStatus   String
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  request VacationRequest @relation(fields: [requestId], references: [id])
+  actor   User            @relation(fields: [actorId], references: [id])
+
+  @@index([requestId])
+}
+
+// ─── CONFIGURAÇÕES DO SISTEMA ─────────────────────────────────
+model SystemConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+}

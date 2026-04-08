@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm --version)",
+      "Bash(export PATH=\"$PATH:/c/Program Files/nodejs:/c/Program Files \\(x86\\)/nodejs\")",
+      "Bash(/c/Windows/System32/cmd.exe:*)",
+      "Bash(powershell.exe:*)",
+      "Bash(/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe:*)",
+      "WebFetch(domain:dribbble.com)",
+      "Bash(dir:*)",
+      "Bash(npx prisma:*)",
+      "Bash(cmd:*)",
+      "Read(//usr/local/bin/**)",
+      "Read(//usr/bin/**)",
+      "Bash(\"/mnt/c/Program Files/nodejs/npx.cmd\" --version)",
+      "Bash(powershell:*)",
+      "Bash(/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe:*)",
+      "Read(//proc/**)",
+      "Bash(env)",
+      "Bash(printenv)",
+      "Bash(printenv COMSPEC)",
+      "Bash(printenv WINDIR)",
+      "Bash(printenv SystemRoot)",
+      "Bash(\"C:/Program Files/nodejs/npx.cmd\" --version)",
+      "Bash(\"C:/Program Files/nodejs/npx.cmd\" prisma migrate dev --name projects_replace_countries)",
+      "Bash(\"C:/Program Files/nodejs/npx.cmd\" prisma migrate reset --force)",
+      "Bash(\"C:/Program Files/nodejs/npx.cmd\" prisma db seed)",
+      "Bash(\"C:/Program Files/nodejs/npx.cmd\" tsx prisma/seed.ts)",
+      "Bash(\"C:/Program Files/nodejs/npx.cmd\" prisma generate)",
+      "Bash(\"C:/Windows/System32/taskkill.exe\" /F /IM node.exe)"
+    ]
+  }
+}

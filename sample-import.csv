@@ -1,0 +1,5 @@
+enterpriseid,email,firstname,lastname,password,role,countrycode,department,position,hiredate
+paulo.rodrigues,paulo.rodrigues@accenture.com,Paulo,Rodrigues,Accenture@2026,EMPLOYEE,BR,Tecnologia,Desenvolvedor,2023-03-01
+elena.souza,elena.souza@accenture.com,Elena,Souza,Accenture@2026,EMPLOYEE,BR,Consultoria,Analista,2022-07-15
+miguel.herrera,miguel.herrera@accenture.com,Miguel,Herrera,Accenture@2026,EMPLOYEE,MX,Digital,UX Designer,2024-01-10
+carolina.lima,carolina.lima@accenture.com,Carolina,Lima,Accenture@2026,MANAGER,CO,Operacoes,Tech Lead,2021-04-20

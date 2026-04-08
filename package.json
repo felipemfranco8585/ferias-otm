@@ -1,0 +1,23 @@
+{
+  "name": "ferias-otm",
+  "version": "1.0.0",
+  "description": "Sistema de Controle de Férias - Accenture LATAM",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev --workspace=backend\" \"npm run dev --workspace=frontend\"",
+    "build": "npm run build --workspace=backend && npm run build --workspace=frontend",
+    "build:prod": "cp backend/prisma/schema.prod.prisma backend/prisma/schema.prisma && npm run build --workspace=backend && npm run build --workspace=frontend",
+    "start:prod": "cd backend && npm run start:prod",
+    "setup": "npm install && npm run db:migrate && npm run db:seed",
+    "db:migrate": "npm run migrate --workspace=backend",
+    "db:seed": "npm run seed --workspace=backend",
+    "db:reset": "npm run db:reset --workspace=backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
