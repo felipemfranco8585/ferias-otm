@@ -1,10 +1,10 @@
 import { prisma } from '../../lib/prisma'
 
 export async function getDashboardStats(role: string, userId: string, projectId: string) {
-  if (role === 'SUPER_ADMIN') {
+  if (role === 'SUPER_ADMIN' || role === 'ADMIN') {
     const [totalUsers, activeUsers, pendingRequests, projects] = await Promise.all([
-      prisma.user.count(),
-      prisma.user.count({ where: { active: true } }),
+      prisma.user.count({ where: { role: { not: 'SUPER_ADMIN' } } }),
+      prisma.user.count({ where: { active: true, role: { not: 'SUPER_ADMIN' } } }),
       prisma.vacationRequest.count({ where: { status: 'PENDING' } }),
       prisma.project.findMany({ where: { active: true }, select: { id: true, code: true, name: true } }),
     ])
@@ -13,12 +13,12 @@ export async function getDashboardStats(role: string, userId: string, projectId:
     const projectStats = await Promise.all(
       projects.map(async (p) => {
         const [employees, pendingCount, totalBalance] = await Promise.all([
-          prisma.user.count({ where: { projectId: p.id, active: true } }),
+          prisma.user.count({ where: { projectId: p.id, active: true, role: { not: 'SUPER_ADMIN' } } }),
           prisma.vacationRequest.count({
-            where: { status: 'PENDING', employee: { projectId: p.id } },
+            where: { status: 'PENDING', employee: { projectId: p.id, role: { not: 'SUPER_ADMIN' } } },
           }),
           prisma.vacationBalance.aggregate({
-            where: { year, user: { projectId: p.id, active: true } },
+            where: { year, user: { projectId: p.id, active: true, role: { not: 'SUPER_ADMIN' } } },
             _sum: { usedDays: true, totalDays: true, pendingDays: true },
           }),
         ])
@@ -123,12 +123,13 @@ export async function getBalanceReport(params: { projectId?: string; year?: numb
   })
 }
 
-export async function getAtRiskReport(year?: number) {
+export async function getAtRiskReport(year?: number, projectId?: string) {
   const targetYear = year || new Date().getFullYear()
   const usersWithoutVacation = await prisma.user.findMany({
     where: {
       active: true,
       role: 'EMPLOYEE',
+      ...(projectId ? { projectId } : {}),
       vacationRequests: {
         none: {
           year: targetYear,

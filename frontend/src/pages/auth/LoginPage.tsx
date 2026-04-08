@@ -32,10 +32,10 @@ export function LoginPage() {
       const result = await authApi.login(data.enterpriseId, data.password)
       setAuth(result.user, result.accessToken, result.refreshToken)
 
-      if (result.user.role === 'SUPER_ADMIN') {
+      if (result.user.mustChangePassword) {
+        navigate('/definir-senha')
+      } else if (result.user.role === 'SUPER_ADMIN') {
         navigate('/admin/dashboard')
-      } else if (result.user.role === 'MANAGER') {
-        navigate('/dashboard')
       } else {
         navigate('/dashboard')
       }
@@ -77,23 +77,8 @@ export function LoginPage() {
               <span className="text-primary-400">LATAM</span>
             </h2>
             <p className="text-slate-400 text-lg mt-2">
-              Controle inteligente de férias para toda a região.
+              Controle inteligente de férias corporativas.
             </p>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            {[
-              { flag: '🇧🇷', country: 'Brasil', stat: '30 dias' },
-              { flag: '🇦🇷', country: 'Argentina', stat: '14 dias' },
-              { flag: '🇨🇴', country: 'Colômbia', stat: '15 dias' },
-              { flag: '🇲🇽', country: 'México', stat: '12 dias' },
-            ].map(item => (
-              <div key={item.country} className="flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/10">
-                <span className="text-xl">{item.flag}</span>
-                <span className="text-white text-sm font-medium">{item.country}</span>
-                <span className="ml-auto text-primary-400 text-sm font-semibold">{item.stat}/ano</span>
-              </div>
-            ))}
           </div>
         </div>
 

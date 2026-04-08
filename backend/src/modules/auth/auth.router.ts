@@ -3,6 +3,8 @@ import { loginSchema, refreshSchema } from './auth.schema'
 import { loginUser, refreshAccessToken } from './auth.service'
 import { generateMfaSecret, confirmMfaSetup, verifyMfaToken, isMfaEnabled, disableMfa } from './mfa.service'
 import { registerEmployee, verifyEmail, resendVerification, getPublicManagers, getPublicProjects } from './register.service'
+import { getGraphUserAndManager } from '../../lib/graph'
+import { prisma } from '../../lib/prisma'
 import { authMiddleware } from '../../middleware/auth'
 import { requireRole } from '../../middleware/roles'
 
@@ -106,6 +108,44 @@ router.get('/projects', async (_req: Request, res: Response) => {
   res.json(projects)
 })
 
+// GET /api/auth/graph-lookup?email=... - busca gestor no Azure AD / Teams
+router.get('/graph-lookup', async (req: Request, res: Response) => {
+  const email = req.query.email as string
+  if (!email || !email.includes('@')) {
+    res.status(400).json({ error: 'Email inválido' }); return
+  }
+
+  if (!process.env.AZURE_TENANT_ID) {
+    res.json({ configured: false }); return
+  }
+
+  try {
+    const { user, manager } = await getGraphUserAndManager(email)
+    if (!user) {
+      res.json({ configured: true, found: false }); return
+    }
+
+    // Tenta encontrar o gestor já cadastrado no sistema pelo email
+    let systemManager = null
+    if (manager?.mail) {
+      systemManager = await prisma.user.findFirst({
+        where: { email: { equals: manager.mail, mode: 'insensitive' }, role: 'MANAGER', active: true },
+        select: { id: true, firstName: true, lastName: true, enterpriseId: true },
+      })
+    }
+
+    res.json({
+      configured: true,
+      found: true,
+      user: { displayName: user.displayName, jobTitle: user.jobTitle, department: user.department },
+      manager: manager ? { displayName: manager.displayName, mail: manager.mail, jobTitle: manager.jobTitle } : null,
+      systemManager,
+    })
+  } catch (e) {
+    res.json({ configured: true, found: false, error: (e as Error).message })
+  }
+})
+
 // GET /api/auth/managers/:projectId - gestores de um projeto (público)
 router.get('/managers/:projectId', async (req: Request, res: Response) => {
   const managers = await getPublicManagers(req.params.projectId)
@@ -114,8 +154,12 @@ router.get('/managers/:projectId', async (req: Request, res: Response) => {
 
 // POST /api/auth/register - auto-cadastro de funcionário
 router.post('/register', async (req: Request, res: Response) => {
-  const result = await registerEmployee(req.body)
-  res.status(201).json(result)
+  try {
+    const result = await registerEmployee(req.body)
+    res.status(201).json(result)
+  } catch (e) {
+    res.status(400).json({ error: (e as Error).message || 'Erro ao realizar cadastro' })
+  }
 })
 
 // GET /api/auth/verify-email?token=xxx - verificar email
@@ -132,6 +176,12 @@ router.post('/resend-verification', async (req: Request, res: Response) => {
   if (!email) { res.status(400).json({ error: 'Email obrigatório' }); return }
   const result = await resendVerification(email)
   res.json(result)
+})
+
+// GET /api/auth/mfa/status - verifica se MFA está habilitado para o usuário atual
+router.get('/mfa/status', authMiddleware, requireRole('SUPER_ADMIN'), async (req: Request, res: Response) => {
+  const enabled = await isMfaEnabled(req.user!.userId)
+  res.json({ enabled })
 })
 
 // MFA endpoints (apenas SUPER_ADMIN)

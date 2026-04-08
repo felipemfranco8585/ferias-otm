@@ -39,12 +39,12 @@ export async function createVacationRequest(employeeId: string, data: CreateInpu
   const year = data.year || data.startDate.getFullYear()
 
   // Buscar feriados do projeto
-  const holidays = await prisma.publicHoliday.findMany({
+  const holidays = employee.projectId ? await prisma.publicHoliday.findMany({
     where: {
       projectId: employee.projectId,
       date: { gte: data.startDate, lte: data.endDate },
     },
-  })
+  }) : []
   const holidayDates = holidays.map(h => h.date)
 
   const totalDays = calcWorkingDays(data.startDate, data.endDate, holidayDates)
@@ -285,7 +285,16 @@ export async function getVacationBalance(userId: string, year?: number) {
   return { ...balance, availableDays }
 }
 
-export async function getPendingForManager(managerId: string) {
+export async function getPendingForManager(managerId: string, role: string) {
+  // SUPER_ADMIN e ADMIN vêem todas as solicitações pendentes
+  if (role === 'SUPER_ADMIN' || role === 'ADMIN') {
+    return prisma.vacationRequest.findMany({
+      where: { status: 'PENDING' },
+      select: requestSelect,
+      orderBy: { submittedAt: 'asc' },
+    })
+  }
+
   const teamIds = (await prisma.user.findMany({
     where: { managerId, active: true },
     select: { id: true },

@@ -33,10 +33,10 @@ export function Modal({ open, onClose, title, children, className, size = 'md' }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className={cn('relative w-full bg-white rounded-2xl shadow-2xl', sizeClasses[size], className)}>
+      <div className={cn('relative w-full rounded-2xl shadow-2xl', sizeClasses[size], className)} style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)' }}>
         {title && (
-          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-            <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+          <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: '1px solid var(--border-light)' }}>
+            <h2 className="text-base font-semibold" style={{ color: 'var(--text-primary)' }}>{title}</h2>
             <button onClick={onClose} className="btn-ghost btn-sm p-1.5 rounded-lg">
               <X size={16} />
             </button>

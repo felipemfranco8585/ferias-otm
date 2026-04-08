@@ -5,10 +5,11 @@ import { prisma } from '../../lib/prisma'
 
 const router = Router()
 
-// GET /api/projects - listar todos os projetos ativos
-router.get('/', authMiddleware, async (_req: Request, res: Response) => {
+// GET /api/projects - listar projetos (all=true mostra inativos também)
+router.get('/', authMiddleware, async (req: Request, res: Response) => {
+  const showAll = req.query.all === 'true'
   const projects = await prisma.project.findMany({
-    where: { active: true },
+    where: showAll ? {} : { active: true },
     orderBy: { name: 'asc' },
     include: {
       _count: { select: { users: true } },

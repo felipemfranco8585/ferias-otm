@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = env("DATABASE_PROVIDER")
   url      = env("DATABASE_URL")
 }
 
@@ -52,20 +52,22 @@ model User {
   firstName        String
   lastName         String
   role             String    @default("EMPLOYEE")
-  projectId        String
+  projectId        String?
   managerId        String?
   department       String?
   position         String?
   hireDate         DateTime
-  active           Boolean   @default(true)
-  emailVerified    Boolean   @default(false)       // validação por email
-  verificationToken String?                        // token de verificação
+  active             Boolean   @default(true)
+  pendingDeletion    Boolean   @default(false)       // solicitação de exclusão aguardando aprovação
+  emailVerified      Boolean   @default(false)       // validação por email
+  mustChangePassword Boolean   @default(false)       // forçar troca na primeira entrada
+  verificationToken  String?                         // token de verificação
   verificationExpiry DateTime?
-  lastLoginAt      DateTime?
+  lastLoginAt        DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  project          Project           @relation(fields: [projectId], references: [id])
+  project          Project?          @relation(fields: [projectId], references: [id])
   manager          User?             @relation("TeamHierarchy", fields: [managerId], references: [id])
   subordinates     User[]            @relation("TeamHierarchy")
   vacationRequests VacationRequest[] @relation("EmployeeRequests")

@@ -31,9 +31,9 @@ router.get('/balance/:userId', authMiddleware, requireRole('MANAGER'), async (re
   res.json(balance)
 })
 
-// GET /api/vacations/pending - pendentes para o gestor aprovar
+// GET /api/vacations/pending - pendentes para o gestor/admin aprovar
 router.get('/pending', authMiddleware, requireRole('MANAGER'), async (req: Request, res: Response) => {
-  const pending = await getPendingForManager(req.user!.userId)
+  const pending = await getPendingForManager(req.user!.userId, req.user!.role)
   res.json(pending)
 })
 

@@ -9,12 +9,10 @@ export async function loginUser(enterpriseId: string, password: string) {
     include: { project: { select: { code: true, name: true } } },
   })
 
-  if (!user || !user.active) {
-    throw new Error('Credenciais inválidas ou conta não verificada')
-  }
+  if (!user) throw new Error('Credenciais inválidas')
 
-  if (!user.emailVerified) {
-    throw new Error('Email não verificado. Verifique sua caixa de entrada.')
+  if (!user.active) {
+    throw new Error('Conta aguardando aprovação do administrador.')
   }
 
   const valid = await bcrypt.compare(password, user.passwordHash)
@@ -54,6 +52,7 @@ export async function loginUser(enterpriseId: string, password: string) {
       role: user.role,
       project: user.project,
       managerId: user.managerId,
+      mustChangePassword: user.mustChangePassword,
     },
   }
 }

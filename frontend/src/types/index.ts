@@ -1,4 +1,4 @@
-export type Role = 'EMPLOYEE' | 'MANAGER' | 'SUPER_ADMIN'
+export type Role = 'EMPLOYEE' | 'MANAGER' | 'ADMIN' | 'SUPER_ADMIN'
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
 export type VacationType = 'ANNUAL' | 'FRACTIONAL' | 'COLLECTIVE' | 'UNPAID'
 
@@ -22,14 +22,17 @@ export interface UserSummary {
   firstName: string
   lastName: string
   role: Role
-  projectId: string
+  projectId?: string | null
   managerId?: string | null
-  project: { code: string; name: string }
+  project?: { code: string; name: string } | null
   manager?: { id: string; firstName: string; lastName: string; enterpriseId: string } | null
   department?: string | null
   position?: string | null
   hireDate: string
   active: boolean
+  pendingDeletion?: boolean
+  emailVerified: boolean
+  mustChangePassword?: boolean
   lastLoginAt?: string | null
 }
 
@@ -55,6 +58,7 @@ export interface VacationRequest {
   year: number
   reason?: string | null
   rejectionReason?: string | null
+  comment?: string | null
   submittedAt: string
   reviewedAt?: string | null
   employee: {
@@ -84,8 +88,9 @@ export interface AuthUser {
   firstName: string
   lastName: string
   role: Role
-  project: { code: string; name: string }
+  project: { code: string; name: string } | null
   managerId?: string | null
+  mustChangePassword?: boolean
 }
 
 export interface PaginatedResponse<T> {

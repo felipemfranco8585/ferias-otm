@@ -9,7 +9,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 *
 const router = Router()
 
 function parseCSV(content: string): Record<string, string>[] {
-  const lines = content.split('\n').map(l => l.trim()).filter(Boolean)
+  const lines = content.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'))
   if (lines.length < 2) return []
   const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, '').toLowerCase())
   return lines.slice(1).map(line => {
@@ -20,7 +20,8 @@ function parseCSV(content: string): Record<string, string>[] {
 
 /**
  * POST /api/users/bulk-import
- * CSV esperado: enterpriseid,email,firstname,lastname,password,role,projectcode,department,position,hiredate,managerid?
+ * CSV esperado: email,password,role,projectcode,department,position,hiredate,managerid?
+ * EID e nome são derivados automaticamente do email
  */
 router.post('/bulk-import', authMiddleware, requireRole('SUPER_ADMIN'), upload.single('file'), async (req: Request, res: Response) => {
   if (!req.file) {
@@ -39,35 +40,50 @@ router.post('/bulk-import', authMiddleware, requireRole('SUPER_ADMIN'), upload.s
   const projects = await prisma.project.findMany({ select: { id: true, code: true, annualVacationDays: true } })
   const projectByCode = Object.fromEntries(projects.map(p => [p.code.toUpperCase(), p]))
 
+  const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
+
   const results = { created: 0, skipped: 0, errors: [] as string[] }
 
   for (const row of rows) {
     try {
+      const email = row['email']
+      if (!email) {
+        results.errors.push(`Linha inválida: email obrigatório`)
+        results.skipped++
+        continue
+      }
+
       const projectCode = (row['projectcode'] || row['project_code'] || row['project'] || '').toUpperCase()
       const project = projectByCode[projectCode]
       if (!project) {
-        results.errors.push(`Linha: ${row['enterpriseid']} — Projeto inválido: ${projectCode}`)
+        results.errors.push(`Email: ${email} — Projeto inválido: ${projectCode}`)
         results.skipped++
         continue
       }
 
-      const enterpriseId = row['enterpriseid'] || row['enterprise_id']
-      const email = row['email']
-      if (!enterpriseId || !email) {
-        results.errors.push(`Linha inválida: enterpriseid e email obrigatórios`)
-        results.skipped++
-        continue
+      // Derivar EID do email
+      const emailPrefix = email.split('@')[0].toLowerCase()
+      let enterpriseId = emailPrefix
+      let suffix = 1
+      while (await prisma.user.findUnique({ where: { enterpriseId } })) {
+        enterpriseId = `${emailPrefix}${suffix++}`
       }
+
+      // Derivar nome do email
+      const parts = emailPrefix.split(/[.\-_]/).filter(Boolean)
+      const firstName = row['firstname'] || row['first_name'] || capitalize(parts[0] || emailPrefix)
+      const lastName = row['lastname'] || row['last_name'] || (parts.length > 1 ? capitalize(parts[parts.length - 1]) : firstName)
 
       const existing = await prisma.user.findFirst({
-        where: { OR: [{ enterpriseId }, { email }] },
+        where: { email },
       })
       if (existing) {
         results.skipped++
         continue
       }
 
-      const password = row['password'] || 'Accenture@2026'
+      const hasPassword = !!(row['password'] && row['password'].trim())
+      const password = hasPassword ? row['password'] : 'Accenture@FirstLogin!'
       const passwordHash = await bcrypt.hash(password, 10)
       const role = (row['role'] || 'EMPLOYEE').toUpperCase()
       const hireDate = row['hiredate'] || row['hire_date'] ? new Date(row['hiredate'] || row['hire_date']) : new Date()
@@ -77,16 +93,17 @@ router.post('/bulk-import', authMiddleware, requireRole('SUPER_ADMIN'), upload.s
           enterpriseId,
           email,
           passwordHash,
-          firstName: row['firstname'] || row['first_name'] || enterpriseId,
-          lastName: row['lastname'] || row['last_name'] || '',
-          role: role as 'EMPLOYEE' | 'MANAGER' | 'SUPER_ADMIN',
+          firstName,
+          lastName,
+          role: role as 'EMPLOYEE' | 'MANAGER' | 'ADMIN' | 'SUPER_ADMIN',
           projectId: project.id,
           managerId: row['managerid'] || row['manager_id'] || null,
           department: row['department'] || null,
           position: row['position'] || null,
           hireDate,
-          emailVerified: true,  // importados via CSV são considerados verificados
+          emailVerified: true,
           active: true,
+          mustChangePassword: !hasPassword,
         },
       })
 

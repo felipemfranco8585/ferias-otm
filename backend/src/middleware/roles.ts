@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express'
 
-const ROLE_HIERARCHY = ['EMPLOYEE', 'MANAGER', 'SUPER_ADMIN']
+const ROLE_HIERARCHY = ['EMPLOYEE', 'MANAGER', 'ADMIN', 'SUPER_ADMIN']
 
 export function requireRole(minRole: string) {
   return (req: Request, res: Response, next: NextFunction): void => {

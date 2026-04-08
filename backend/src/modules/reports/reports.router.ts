@@ -7,7 +7,7 @@ const router = Router()
 
 // GET /api/reports/dashboard
 router.get('/dashboard', authMiddleware, async (req: Request, res: Response) => {
-  const stats = await getDashboardStats(req.user!.role, req.user!.userId, req.user!.projectId)
+  const stats = await getDashboardStats(req.user!.role, req.user!.userId, req.user!.projectId ?? '')
   res.json(stats)
 })
 
@@ -28,7 +28,10 @@ router.get('/balances', authMiddleware, requireRole('MANAGER'), async (req: Requ
 
 // GET /api/reports/at-risk
 router.get('/at-risk', authMiddleware, requireRole('MANAGER'), async (req: Request, res: Response) => {
-  const report = await getAtRiskReport(req.query.year ? Number(req.query.year) : undefined)
+  const report = await getAtRiskReport(
+    req.query.year ? Number(req.query.year) : undefined,
+    req.query.projectId as string | undefined,
+  )
   res.json(report)
 })
 

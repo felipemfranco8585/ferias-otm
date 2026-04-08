@@ -22,7 +22,8 @@ export function formatRelative(date: string | Date) {
 export const ROLE_LABELS: Record<string, string> = {
   EMPLOYEE: 'Funcionário',
   MANAGER: 'Gestor',
-  SUPER_ADMIN: 'Super Admin',
+  ADMIN: 'Gestor Operacional',
+  SUPER_ADMIN: 'Administrador',
 }
 
 export const STATUS_LABELS: Record<string, string> = {

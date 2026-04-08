@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Plus, X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Plus, X, ChevronLeft, ChevronRight, MessageSquare } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { PageLoader } from '@/components/shared/LoadingSpinner'
@@ -81,9 +81,8 @@ export function MyVacationsPage() {
                   <th>Período</th>
                   <th>Dias úteis</th>
                   <th>Tipo</th>
-                  <th>Ano</th>
                   <th>Enviado em</th>
-                  <th>Status</th>
+                  <th>Status / Retorno</th>
                   <th></th>
                 </tr>
               </thead>
@@ -94,13 +93,50 @@ export function MyVacationsPage() {
                       <p className="font-medium text-slate-800">
                         {formatDate(req.startDate)} — {formatDate(req.endDate)}
                       </p>
-                      <p className="text-xs text-slate-400">{req.calendarDays} dias corridos</p>
+                      <p className="text-xs text-slate-400">{req.calendarDays} dias corridos · {req.year}</p>
                     </td>
                     <td className="font-semibold text-slate-900">{req.totalDays}</td>
                     <td className="text-slate-600">{TYPE_LABELS[req.type] || req.type}</td>
-                    <td className="text-slate-600">{req.year}</td>
                     <td className="text-slate-500">{formatDate(req.submittedAt)}</td>
-                    <td><StatusBadge status={req.status} /></td>
+                    <td>
+                      <div className="space-y-1.5">
+                        <StatusBadge status={req.status} />
+
+                        {/* Motivo rejeição */}
+                        {req.status === 'REJECTED' && req.rejectionReason && (
+                          <div className="flex items-start gap-1.5 p-2 bg-red-50 border border-red-100 rounded-lg max-w-xs">
+                            <MessageSquare size={11} className="text-red-500 shrink-0 mt-0.5" />
+                            <div>
+                              <p className="text-xs text-red-700 font-medium leading-snug">{req.rejectionReason}</p>
+                              {req.approver && (
+                                <p className="text-[10px] text-red-400 mt-0.5">
+                                  — {req.approver.firstName} {req.approver.lastName}
+                                  {req.reviewedAt ? `, ${formatDate(req.reviewedAt)}` : ''}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Comentário aprovação */}
+                        {req.status === 'APPROVED' && (req.comment || req.approver) && (
+                          <div className="flex items-start gap-1.5 p-2 bg-emerald-50 border border-emerald-100 rounded-lg max-w-xs">
+                            <MessageSquare size={11} className="text-emerald-500 shrink-0 mt-0.5" />
+                            <div>
+                              {req.comment && (
+                                <p className="text-xs text-emerald-700 font-medium leading-snug">{req.comment}</p>
+                              )}
+                              {req.approver && (
+                                <p className="text-[10px] text-emerald-500 mt-0.5">
+                                  Aprovado por {req.approver.firstName} {req.approver.lastName}
+                                  {req.reviewedAt ? `, ${formatDate(req.reviewedAt)}` : ''}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </td>
                     <td>
                       {req.status === 'PENDING' && (
                         <button

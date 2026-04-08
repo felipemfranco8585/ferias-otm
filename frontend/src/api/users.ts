@@ -8,19 +8,17 @@ interface ListUsersParams {
   role?: string
   search?: string
   active?: boolean
+  pendingDeletion?: boolean
 }
 
 interface CreateUserInput {
-  enterpriseId: string
   email: string
-  password: string
-  firstName: string
-  lastName: string
+  password?: string
   role?: string
-  projectId: string
-  managerId?: string
-  department?: string
-  position?: string
+  projectId?: string | null
+  managerId?: string | null
+  department?: string | null
+  position?: string | null
   hireDate: string
 }
 
@@ -40,9 +38,24 @@ export const usersApi = {
   update: (id: string, data: Partial<CreateUserInput>) =>
     api.patch<UserSummary>(`/users/${id}`, data).then(r => r.data),
 
+  activate: (id: string) =>
+    api.patch<UserSummary>(`/users/${id}/activate`).then(r => r.data),
+
   toggleActive: (id: string) =>
     api.patch<UserSummary>(`/users/${id}/toggle-active`).then(r => r.data),
 
   resetPassword: (id: string, newPassword: string) =>
     api.patch(`/users/${id}/reset-password`, { newPassword }).then(r => r.data),
+
+  setInitialPassword: (newPassword: string) =>
+    api.patch('/users/me/set-password', { newPassword }).then(r => r.data),
+
+  delete: (id: string) =>
+    api.delete(`/users/${id}`).then(r => r.data),
+
+  requestDeletion: (id: string) =>
+    api.post<UserSummary>(`/users/${id}/request-deletion`).then(r => r.data),
+
+  cancelDeletion: (id: string) =>
+    api.post<UserSummary>(`/users/${id}/cancel-deletion`).then(r => r.data),
 }

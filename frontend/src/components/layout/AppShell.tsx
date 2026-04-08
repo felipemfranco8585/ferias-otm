@@ -10,7 +10,7 @@ interface Props {
 
 export function AppShell({ children, title, subtitle }: Props) {
   return (
-    <div className="flex h-screen bg-surface">
+    <div className="flex h-screen" style={{ backgroundColor: 'var(--bg-page)' }}>
       <Sidebar />
       <div className="flex flex-1 flex-col ml-64 min-w-0">
         <Header title={title} subtitle={subtitle} />

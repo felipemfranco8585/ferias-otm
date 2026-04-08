@@ -7,6 +7,7 @@ import { useAuthStore } from '@/store/authStore'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
 import { VerifyEmailPage } from '@/pages/auth/VerifyEmailPage'
+import { SetPasswordPage } from '@/pages/auth/SetPasswordPage'
 
 // Employee
 import { EmployeeDashboard } from '@/pages/employee/EmployeeDashboard'
@@ -25,16 +26,18 @@ import { UsersManagementPage } from '@/pages/admin/UsersManagementPage'
 import { ProjectsPage } from '@/pages/admin/ProjectsPage'
 import { ReportsPage } from '@/pages/admin/ReportsPage'
 import { MfaSetupPage } from '@/pages/admin/MfaSetupPage'
+import { PendingUsersPage } from '@/pages/admin/PendingUsersPage'
+import { EnrichmentPage } from '@/pages/admin/EnrichmentPage'
 
 function DashboardRedirect() {
   const user = useAuthStore(s => s.user)
-  if (user?.role === 'SUPER_ADMIN') return <Navigate to="/admin/dashboard" replace />
+  if (user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN') return <Navigate to="/admin/dashboard" replace />
   return <EmployeeDashboard />
 }
 
 function ManagerDashboardRouted() {
   const user = useAuthStore(s => s.user)
-  if (user?.role === 'SUPER_ADMIN') return <Navigate to="/admin/dashboard" replace />
+  if (user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN') return <Navigate to="/admin/dashboard" replace />
   if (user?.role === 'MANAGER') return <ManagerDashboard />
   return <EmployeeDashboard />
 }
@@ -47,6 +50,7 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/cadastro" element={<RegisterPage />} />
         <Route path="/verificar-email" element={<VerifyEmailPage />} />
+        <Route path="/definir-senha" element={<ProtectedRoute><SetPasswordPage /></ProtectedRoute>} />
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
         {/* Funcionário + Gestor */}
@@ -71,18 +75,25 @@ export default function App() {
           <ProtectedRoute minRole="MANAGER"><TeamCalendarPage /></ProtectedRoute>
         } />
 
-        {/* Super Admin */}
+        {/* Admin (ADMIN + SUPER_ADMIN) */}
         <Route path="/admin/dashboard" element={
-          <ProtectedRoute minRole="SUPER_ADMIN"><AdminDashboard /></ProtectedRoute>
+          <ProtectedRoute minRole="ADMIN"><AdminDashboard /></ProtectedRoute>
         } />
         <Route path="/admin/usuarios" element={
-          <ProtectedRoute minRole="SUPER_ADMIN"><UsersManagementPage /></ProtectedRoute>
-        } />
-        <Route path="/admin/projetos" element={
-          <ProtectedRoute minRole="SUPER_ADMIN"><ProjectsPage /></ProtectedRoute>
+          <ProtectedRoute minRole="ADMIN"><UsersManagementPage /></ProtectedRoute>
         } />
         <Route path="/admin/relatorios" element={
-          <ProtectedRoute minRole="SUPER_ADMIN"><ReportsPage /></ProtectedRoute>
+          <ProtectedRoute minRole="ADMIN"><ReportsPage /></ProtectedRoute>
+        } />
+        <Route path="/admin/pendentes" element={
+          <ProtectedRoute minRole="ADMIN"><PendingUsersPage /></ProtectedRoute>
+        } />
+        <Route path="/admin/enriquecimento" element={
+          <ProtectedRoute minRole="ADMIN"><EnrichmentPage /></ProtectedRoute>
+        } />
+        {/* Super Admin apenas */}
+        <Route path="/admin/projetos" element={
+          <ProtectedRoute minRole="SUPER_ADMIN"><ProjectsPage /></ProtectedRoute>
         } />
         <Route path="/admin/configuracoes" element={
           <ProtectedRoute minRole="SUPER_ADMIN"><MfaSetupPage /></ProtectedRoute>

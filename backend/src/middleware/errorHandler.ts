@@ -11,5 +11,6 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
   }
 
   console.error('[Error]', err.message, err.stack)
-  res.status(500).json({ error: 'Erro interno do servidor' })
+  const isDev = process.env.NODE_ENV !== 'production'
+  res.status(500).json({ error: isDev ? err.message : 'Erro interno do servidor' })
 }

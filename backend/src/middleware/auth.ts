@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken'
 export interface JwtPayload {
   userId: string
   role: string
-  projectId: string
+  projectId?: string | null
   managerId?: string | null
 }
 

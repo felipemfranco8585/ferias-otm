@@ -1,13 +1,11 @@
 import bcrypt from 'bcryptjs'
-import crypto from 'crypto'
 import { prisma } from '../../lib/prisma'
-import { sendEmailVerification } from '../../lib/mailer'
 
 export interface RegisterInput {
   email: string
   password: string
-  firstName: string
-  lastName: string
+  firstName?: string
+  lastName?: string
   role?: 'EMPLOYEE' | 'MANAGER'
   projectId: string
   managerId?: string
@@ -33,17 +31,21 @@ export async function registerEmployee(data: RegisterInput) {
     }
   }
 
-  // Gerar ID Accenture a partir do nome + email
-  const baseId = `${data.firstName.toLowerCase().replace(/\s/g, '.')}.${data.lastName.toLowerCase().replace(/\s/g, '.')}`
-  let enterpriseId = baseId
+  // EID = tudo antes do @ no email
+  const emailPrefix = data.email.split('@')[0].toLowerCase()
+  let enterpriseId = emailPrefix
   let suffix = 1
   while (await prisma.user.findUnique({ where: { enterpriseId } })) {
-    enterpriseId = `${baseId}${suffix++}`
+    enterpriseId = `${emailPrefix}${suffix++}`
   }
 
+  // Nome derivado do email se não informado
+  const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
+  const parts = emailPrefix.split(/[.\-_]/).filter(Boolean)
+  const firstName = data.firstName || capitalize(parts[0] || emailPrefix)
+  const lastName = data.lastName || (parts.length > 1 ? capitalize(parts[parts.length - 1]) : firstName)
+
   const passwordHash = await bcrypt.hash(data.password, 10)
-  const verificationToken = crypto.randomBytes(32).toString('hex')
-  const verificationExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000) // 24h
 
   const user = await prisma.$transaction(async (tx) => {
     const newUser = await tx.user.create({
@@ -51,22 +53,19 @@ export async function registerEmployee(data: RegisterInput) {
         enterpriseId,
         email: data.email,
         passwordHash,
-        firstName: data.firstName,
-        lastName: data.lastName,
+        firstName,
+        lastName,
         role: data.role || 'EMPLOYEE',
         projectId: data.projectId,
         managerId: data.managerId || null,
         department: data.department || null,
         position: data.position || null,
         hireDate: new Date(data.hireDate),
-        active: false,         // inativo até verificar email
-        emailVerified: false,
-        verificationToken,
-        verificationExpiry,
+        active: false,       // aguarda aprovação do admin
+        emailVerified: true,
       },
     })
 
-    // Criar saldo de férias para o ano atual
     const year = new Date().getFullYear()
     await tx.vacationBalance.create({
       data: { userId: newUser.id, year, totalDays: project.annualVacationDays },
@@ -75,13 +74,8 @@ export async function registerEmployee(data: RegisterInput) {
     return newUser
   })
 
-  // Enviar email de verificação
-  const verifyUrl = `${process.env.APP_URL || 'http://localhost:5173'}/verificar-email?token=${verificationToken}`
-  await sendEmailVerification(user.email, `${user.firstName} ${user.lastName}`, verifyUrl)
-    .catch(e => console.error('[mailer] verification email:', e))
-
   return {
-    message: 'Cadastro realizado! Verifique seu email para ativar a conta.',
+    message: 'Cadastro realizado! Aguarde a ativação pelo administrador.',
     enterpriseId: user.enterpriseId,
     email: user.email,
   }

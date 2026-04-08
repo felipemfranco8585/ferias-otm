@@ -6,6 +6,6 @@ export const reportsApi = {
     api.get('/reports/vacations', { params }).then(r => r.data),
   balances: (params?: Record<string, string | number>) =>
     api.get('/reports/balances', { params }).then(r => r.data),
-  atRisk: (year?: number) =>
-    api.get('/reports/at-risk', { params: { year } }).then(r => r.data),
+  atRisk: (params?: { year?: number; projectId?: string }) =>
+    api.get('/reports/at-risk', { params }).then(r => r.data),
 }

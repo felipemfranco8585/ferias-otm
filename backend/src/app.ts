@@ -9,13 +9,31 @@ import bulkImportRouter from './modules/users/bulk-import'
 import vacationsRouter from './modules/vacation-requests/vacation.router'
 import reportsRouter from './modules/reports/reports.router'
 import projectsRouter from './modules/projects/projects.router'
+import enrichmentRouter from './modules/enrichment/enrichment.router'
 import { errorHandler } from './middleware/errorHandler'
 
 const app = express()
 
 const isProd = process.env.NODE_ENV === 'production'
+const allowedOrigins = isProd
+  ? [
+      process.env.FRONTEND_URL,
+      /\.vercel\.app$/,
+      /\.sharepoint\.com$/,
+      /\.office\.com$/,
+      /\.microsoft\.com$/,
+    ].filter(Boolean)
+  : ['http://localhost:5173', 'http://localhost:3000']
+
 app.use(cors({
-  origin: isProd ? true : ['http://localhost:5173', 'http://localhost:3000'],
+  origin: (origin, cb) => {
+    if (!origin) return cb(null, true) // Postman / server-to-server
+    if (!isProd) return cb(null, true)
+    const allowed = (allowedOrigins as (string | RegExp)[]).some(o =>
+      typeof o === 'string' ? o === origin : o.test(origin)
+    )
+    cb(allowed ? null : new Error('CORS'), allowed)
+  },
   credentials: true,
 }))
 app.use(express.json())
@@ -36,6 +54,7 @@ app.use('/api/users', bulkImportRouter)
 app.use('/api/vacations', vacationsRouter)
 app.use('/api/reports', reportsRouter)
 app.use('/api/projects', projectsRouter)
+app.use('/api/enrichment', enrichmentRouter)
 
 app.use(errorHandler)
 

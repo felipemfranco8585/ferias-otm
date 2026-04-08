@@ -4,6 +4,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 import './index.css'
 
+// Aplicar tema salvo antes de renderizar (evita flash)
+import { getStoredTheme, applyTheme } from './utils/theme'
+applyTheme(getStoredTheme())
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

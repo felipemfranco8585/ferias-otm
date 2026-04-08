@@ -37,8 +37,8 @@ export function ReportsPage() {
   })
 
   const { data: atRiskReport, isLoading: loadingRisk } = useQuery({
-    queryKey: ['report', 'risk', year],
-    queryFn: () => reportsApi.atRisk(year),
+    queryKey: ['report', 'risk', year, projectFilter],
+    queryFn: () => reportsApi.atRisk({ year, ...(projectFilter ? { projectId: projectFilter } : {}) }),
     enabled: activeTab === 'risk',
   })
 

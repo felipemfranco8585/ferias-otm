@@ -1,25 +1,20 @@
-import { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useState, useEffect, useRef } from 'react'
+import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useQuery, useMutation } from '@tanstack/react-query'
-import { UserPlus, ArrowLeft, Mail, Info } from 'lucide-react'
+import { UserPlus, Info, BadgeCheck, Users, Loader2 } from 'lucide-react'
 import api from '@/api/client'
 import { toast } from '@/components/shared/Toast'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 
 const schema = z.object({
-  firstName: z.string().min(2, 'Mínimo 2 caracteres'),
-  lastName: z.string().min(2, 'Mínimo 2 caracteres'),
   email: z.string().email('Email inválido'),
   password: z.string().min(8, 'Mínimo 8 caracteres'),
   confirmPassword: z.string(),
-  role: z.enum(['EMPLOYEE', 'MANAGER'], { required_error: 'Selecione a função' }),
   projectId: z.string().min(1, 'Selecione o projeto'),
   managerId: z.string().optional(),
-  department: z.string().optional(),
-  position: z.string().optional(),
   hireDate: z.string().min(1, 'Data de admissão obrigatória'),
 }).refine(d => d.password === d.confirmPassword, {
   message: 'Senhas não coincidem',
@@ -28,58 +23,73 @@ const schema = z.object({
 
 type FormData = z.infer<typeof schema>
 
-function generateEnterpriseId(firstName: string, lastName: string): string {
-  const clean = (s: string) =>
-    s.toLowerCase()
-      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/\s+/g, '.')
-      .replace(/[^a-z0-9.]/g, '')
-  const f = clean(firstName)
-  const l = clean(lastName)
-  if (!f && !l) return ''
-  if (!f) return l
-  if (!l) return f
-  return `${f}.${l}`
+function getEidFromEmail(email: string): string {
+  return email.split('@')[0].toLowerCase()
+}
+
+interface GraphResult {
+  configured: boolean
+  found?: boolean
+  user?: { displayName: string; jobTitle?: string; department?: string }
+  manager?: { displayName: string; mail: string; jobTitle?: string } | null
+  systemManager?: { id: string; firstName: string; lastName: string; enterpriseId: string } | null
 }
 
 export function RegisterPage() {
-  const navigate = useNavigate()
   const [done, setDone] = useState(false)
   const [registeredEmail, setRegisteredEmail] = useState('')
-  const [previewId, setPreviewId] = useState('')
+  const [registeredEid, setRegisteredEid] = useState('')
+  const [graphResult, setGraphResult] = useState<GraphResult | null>(null)
+  const [graphLoading, setGraphLoading] = useState(false)
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const { register, handleSubmit, watch, formState: { errors } } = useForm<FormData>({
+  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { role: 'EMPLOYEE' },
   })
 
-  const firstName = watch('firstName')
-  const lastName = watch('lastName')
+  const email = watch('email') || ''
   const selectedProject = watch('projectId')
-  const selectedRole = watch('role')
+  const eidPreview = getEidFromEmail(email)
 
+  // Busca gestor no Graph quando email corporativo é digitado
   useEffect(() => {
-    setPreviewId(generateEnterpriseId(firstName || '', lastName || ''))
-  }, [firstName, lastName])
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    if (!email.includes('@') || email.length < 6) { setGraphResult(null); return }
 
-  // Buscar projetos disponíveis
+    debounceRef.current = setTimeout(async () => {
+      setGraphLoading(true)
+      try {
+        const res = await api.get(`/auth/graph-lookup?email=${encodeURIComponent(email)}`).then(r => r.data) as GraphResult
+        setGraphResult(res)
+        // Auto-preenche gestor se encontrado no sistema
+        if (res.found && res.systemManager) {
+          setValue('managerId', res.systemManager.id)
+        }
+      } catch {
+        setGraphResult(null)
+      } finally {
+        setGraphLoading(false)
+      }
+    }, 800)
+  }, [email, setValue])
+
   const { data: projects = [] } = useQuery({
     queryKey: ['public-projects'],
     queryFn: () => api.get('/auth/projects').then(r => r.data),
   })
 
-  // Buscar gestores do projeto selecionado (só para EMPLOYEE)
   const { data: managers = [] } = useQuery({
     queryKey: ['public-managers', selectedProject],
     queryFn: () => api.get(`/auth/managers/${selectedProject}`).then(r => r.data),
-    enabled: !!selectedProject && selectedRole === 'EMPLOYEE',
+    enabled: !!selectedProject,
   })
 
   const registerMutation = useMutation({
     mutationFn: (data: Omit<FormData, 'confirmPassword'>) =>
       api.post('/auth/register', data).then(r => r.data),
-    onSuccess: (_, vars) => {
+    onSuccess: (res, vars) => {
       setRegisteredEmail(vars.email)
+      setRegisteredEid(res.enterpriseId || getEidFromEmail(vars.email))
       setDone(true)
     },
     onError: (err: unknown) => {
@@ -99,28 +109,27 @@ export function RegisterPage() {
         <div className="w-full max-w-md card p-8 text-center space-y-5">
           <div className="flex justify-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600">
-              <Mail size={32} />
+              <BadgeCheck size={32} />
             </div>
           </div>
           <div>
-            <h2 className="text-xl font-bold text-slate-900">Verifique seu email!</h2>
+            <h2 className="text-xl font-bold text-slate-900">Cadastro enviado!</h2>
             <p className="text-sm text-slate-500 mt-2">
-              Enviamos um link de verificação para <span className="font-semibold text-slate-700">{registeredEmail}</span>
+              Conta criada para <span className="font-semibold text-slate-700">{registeredEmail}</span>
             </p>
           </div>
-          <div className="p-4 bg-blue-50 rounded-xl border border-blue-100 text-left space-y-2">
-            <p className="text-xs font-semibold text-blue-700">Próximos passos:</p>
-            <ol className="text-xs text-blue-600 space-y-1 list-decimal list-inside">
-              <li>Abra o email que enviamos</li>
-              <li>Clique em "Verificar Email"</li>
-              <li>Sua conta será ativada automaticamente</li>
-              <li>Faça login com o ID Accenture gerado</li>
-            </ol>
+          <div className="p-4 bg-amber-50 rounded-xl border border-amber-100 text-left space-y-2">
+            <p className="text-xs font-semibold text-amber-700">Aguardando aprovação</p>
+            <p className="text-sm text-amber-800 text-center py-1">
+              Seu acesso será liberado pelo administrador em breve.
+            </p>
           </div>
-          <p className="text-xs text-slate-400">O link expira em 24 horas.</p>
-          <Link to="/login" className="btn-primary w-full">
-            Ir para o login
-          </Link>
+          <div className="p-4 bg-primary-50 rounded-xl border border-primary-100 text-left space-y-2">
+            <p className="text-xs font-semibold text-primary-700">Seu ID de acesso:</p>
+            <p className="text-2xl font-mono font-bold text-primary-800 text-center py-2">{registeredEid}</p>
+            <p className="text-xs text-primary-600 text-center">Guarde este ID — você vai precisar para fazer login</p>
+          </div>
+          <Link to="/login" className="btn-primary w-full">Ir para o login</Link>
         </div>
       </div>
     )
@@ -128,8 +137,7 @@ export function RegisterPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-xl">
-        {/* Header */}
+      <div className="w-full max-w-lg">
         <div className="text-center mb-6">
           <div className="flex justify-center mb-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-white font-bold">A</div>
@@ -140,38 +148,60 @@ export function RegisterPage() {
 
         <form onSubmit={handleSubmit(onSubmit)} className="card p-6 space-y-4">
 
-          {/* Nome */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Nome *</label>
-              <input {...register('firstName')} className={`input ${errors.firstName ? 'input-error' : ''}`} placeholder="Ana" />
-              {errors.firstName && <p className="text-red-500 text-xs mt-1">{errors.firstName.message}</p>}
-            </div>
-            <div>
-              <label className="label">Sobrenome *</label>
-              <input {...register('lastName')} className={`input ${errors.lastName ? 'input-error' : ''}`} placeholder="Silva" />
-              {errors.lastName && <p className="text-red-500 text-xs mt-1">{errors.lastName.message}</p>}
-            </div>
+          {/* Email */}
+          <div>
+            <label className="label">Email corporativo *</label>
+            <input
+              {...register('email')}
+              type="email"
+              className={`input ${errors.email ? 'input-error' : ''}`}
+              placeholder="seunome@empresa.com"
+            />
+            {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>}
           </div>
 
-          {/* ID Accenture (preview gerado automaticamente) */}
-          {previewId && (
+          {/* EID preview */}
+          {eidPreview && email.includes('@') && (
             <div className="flex items-center gap-2 p-3 bg-primary-50 border border-primary-100 rounded-xl">
               <Info size={14} className="text-primary-500 shrink-0" />
               <div className="text-xs text-primary-700">
-                <span className="font-medium">ID Accenture gerado: </span>
-                <span className="font-mono font-bold">{previewId}</span>
+                <span className="font-medium">Seu ID de acesso será: </span>
+                <span className="font-mono font-bold">{eidPreview}</span>
                 <span className="text-primary-400 ml-1">(use para fazer login)</span>
               </div>
             </div>
           )}
 
-          {/* Email */}
-          <div>
-            <label className="label">Email corporativo *</label>
-            <input {...register('email')} type="email" className={`input ${errors.email ? 'input-error' : ''}`} placeholder="ana.silva@accenture.com" />
-            {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>}
-          </div>
+          {/* Graph lookup result */}
+          {graphLoading && (
+            <div className="flex items-center gap-2 p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-500">
+              <Loader2 size={14} className="animate-spin shrink-0" />
+              Buscando informações no diretório corporativo...
+            </div>
+          )}
+          {!graphLoading && graphResult?.configured && graphResult.found && graphResult.manager && (
+            <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-xl space-y-1.5">
+              <div className="flex items-center gap-2">
+                <Users size={14} className="text-emerald-600 shrink-0" />
+                <p className="text-xs font-semibold text-emerald-700">Gestor encontrado no diretório corporativo</p>
+              </div>
+              <p className="text-sm font-medium text-emerald-900">{graphResult.manager.displayName}</p>
+              {graphResult.manager.jobTitle && (
+                <p className="text-xs text-emerald-600">{graphResult.manager.jobTitle}</p>
+              )}
+              {graphResult.systemManager ? (
+                <p className="text-xs text-emerald-600">✓ Vinculado automaticamente ao seu perfil</p>
+              ) : (
+                <p className="text-xs text-amber-600">⚠ Gestor ainda não cadastrado no sistema — um admin irá vinculá-lo</p>
+              )}
+            </div>
+          )}
+          {!graphLoading && graphResult?.configured && !graphResult.found && email.includes('@') && (
+            <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-100 rounded-xl text-xs text-amber-700">
+              <Info size={14} className="shrink-0" />
+              Email não encontrado no diretório corporativo. Selecione o gestor manualmente.
+            </div>
+          )}
 
           {/* Senha */}
           <div className="grid grid-cols-2 gap-3">
@@ -187,56 +217,24 @@ export function RegisterPage() {
             </div>
           </div>
 
-          {/* Função */}
-          <div>
-            <label className="label">Função *</label>
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                { value: 'EMPLOYEE', label: 'Funcionário', desc: 'Solicitar e acompanhar férias' },
-                { value: 'MANAGER', label: 'Gestor', desc: 'Aprovar férias da equipe' },
-              ].map(opt => (
-                <label
-                  key={opt.value}
-                  className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors ${
-                    selectedRole === opt.value
-                      ? 'border-primary-500 bg-primary-50'
-                      : 'border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <input
-                    {...register('role')}
-                    type="radio"
-                    value={opt.value}
-                    className="mt-0.5 accent-primary-600"
-                  />
-                  <div>
-                    <p className="text-sm font-semibold text-slate-800">{opt.label}</p>
-                    <p className="text-xs text-slate-500">{opt.desc}</p>
-                  </div>
-                </label>
-              ))}
-            </div>
-            {errors.role && <p className="text-red-500 text-xs mt-1">{errors.role.message}</p>}
-          </div>
-
           {/* Projeto */}
           <div>
-            <label className="label">Projeto *</label>
+            <label className="label">Projeto / Cliente *</label>
             <select {...register('projectId')} className={`input ${errors.projectId ? 'input-error' : ''}`}>
               <option value="">Selecione o projeto...</option>
               {projects.map((p: { id: string; name: string; code: string }) => (
-                <option key={p.id} value={p.id}>{p.name} ({p.code})</option>
+                <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </select>
             {errors.projectId && <p className="text-red-500 text-xs mt-1">{errors.projectId.message}</p>}
           </div>
 
-          {/* Gestor — só aparece para EMPLOYEE */}
-          {selectedProject && selectedRole === 'EMPLOYEE' && (
+          {/* Gestor */}
+          {selectedProject && (
             <div>
-              <label className="label">Gestor</label>
+              <label className="label">Gestor <span className="text-slate-400">(opcional)</span></label>
               <select {...register('managerId')} className="input">
-                <option value="">Selecione seu gestor (opcional)...</option>
+                <option value="">Selecione seu gestor...</option>
                 {managers.map((m: { id: string; firstName: string; lastName: string; department?: string }) => (
                   <option key={m.id} value={m.id}>
                     {m.firstName} {m.lastName}{m.department ? ` — ${m.department}` : ''}
@@ -244,22 +242,10 @@ export function RegisterPage() {
                 ))}
               </select>
               {managers.length === 0 && (
-                <p className="text-xs text-amber-600 mt-1">Nenhum gestor disponível neste projeto. Um admin irá vinculá-lo.</p>
+                <p className="text-xs text-amber-600 mt-1">Nenhum gestor disponível. Um admin irá vinculá-lo.</p>
               )}
             </div>
           )}
-
-          {/* Cargo e departamento */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Departamento</label>
-              <input {...register('department')} className="input" placeholder="Tecnologia" />
-            </div>
-            <div>
-              <label className="label">Cargo</label>
-              <input {...register('position')} className="input" placeholder="Analista" />
-            </div>
-          </div>
 
           {/* Data de admissão */}
           <div>
@@ -269,15 +255,15 @@ export function RegisterPage() {
           </div>
 
           <button type="submit" disabled={registerMutation.isPending} className="btn-primary w-full py-3 mt-2">
-            {registerMutation.isPending ? <><LoadingSpinner size="sm" /> Criando conta...</> : <><UserPlus size={16} /> Criar conta</>}
+            {registerMutation.isPending
+              ? <><LoadingSpinner size="sm" /> Criando conta...</>
+              : <><UserPlus size={16} /> Criar conta</>}
           </button>
         </form>
 
         <p className="text-center text-sm text-slate-500 mt-4">
           Já tem conta?{' '}
-          <Link to="/login" className="text-primary-600 font-medium hover:underline">
-            Fazer login
-          </Link>
+          <Link to="/login" className="text-primary-600 font-medium hover:underline">Fazer login</Link>
         </p>
       </div>
     </div>
